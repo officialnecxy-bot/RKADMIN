@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RK Admin | Premium Control</title>
+    
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;700;900&display=swap" rel="stylesheet">
+    
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Outfit', 'sans-serif'] },
+                    colors: { brand: '#E11D48', dark: '#020617', card: '#0f172a', gold: '#fbbf24' }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body { background-color: #020617; background-image: radial-gradient(circle at 50% 0%, #1e1b4b 0%, #020617 70%); color: white; font-family: 'Outfit', sans-serif; }
+        .glass-panel { background: rgba(15, 23, 42, 0.6); backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.05); box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1); }
+        .glass-card-hover:hover { background: rgba(30, 41, 59, 0.8); border-color: rgba(255, 255, 255, 0.1); transform: translateY(-2px); box-shadow: 0 20px 40px -10px rgba(225, 29, 72, 0.1); }
+        .badge { padding: 4px 10px; border-radius: 6px; font-size: 0.65rem; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; }
+        .bg-pending { background: rgba(251, 191, 36, 0.15); color: #fbbf24; border: 1px solid rgba(251, 191, 36, 0.2); }
+        .bg-success { background: rgba(34, 197, 94, 0.15); color: #4ade80; border: 1px solid rgba(34, 197, 94, 0.2); }
+        .bg-danger { background: rgba(239, 68, 68, 0.15); color: #f87171; border: 1px solid rgba(239, 68, 68, 0.2); }
+        .bg-archived { background: rgba(148, 163, 184, 0.15); color: #94a3b8; border: 1px solid rgba(148, 163, 184, 0.2); }
+        .bg-roundtrip { background: rgba(225, 29, 72, 0.15); color: #fb7185; border: 1px solid rgba(225, 29, 72, 0.3); }
+        .bg-oneway { background: rgba(56, 189, 248, 0.15); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); }
+        
+        .tab-btn.active { background: #E11D48; color: white; border-color: #E11D48; box-shadow: 0 0 15px rgba(225, 29, 72, 0.4); }
+        .btn-call { background: linear-gradient(135deg, #2563eb, #1d4ed8); }
+        .btn-wa { background: linear-gradient(135deg, #16a34a, #15803d); }
+        .btn-mail { background: linear-gradient(135deg, #fbbf24, #d97706); color: black !important; }
+        .fade-in { animation: fadeIn 0.5s cubic-bezier(0.16, 1, 0.3, 1); }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+        
+        /* Toggle Switch */
+        .toggle-checkbox:checked { right: 0; border-color: #68D391; }
+        .toggle-checkbox:checked + .toggle-label { background-color: #68D391; }
+    </style>
+</head>
+<body class="min-h-screen p-4 md:p-8 pb-32">
+
+    <div class="max-w-7xl mx-auto">
+        
+        <header class="flex flex-col md:flex-row justify-between items-center mb-10 border-b border-white/5 pb-6">
+            <div class="flex items-center gap-5 mb-6 md:mb-0">
+                <img src="https://i.ibb.co/4wN1qHyv/1764759098932.png" class="h-14 w-auto object-contain drop-shadow-2xl">
+                <div>
+                    <h1 class="text-3xl font-black tracking-tight text-white">RK <span class="text-brand">ADMIN</span></h1>
+                    <div class="flex items-center gap-2 mt-1">
+                        <span class="w-2 h-2 rounded-full bg-green-500 animate-pulse"></span>
+                        <p class="text-xs text-slate-400 font-mono uppercase tracking-widest">System Live</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="flex gap-4 w-full md:w-auto">
+                <div class="flex-1 md:flex-none flex items-center bg-white/5 rounded-xl px-4 border border-white/10 hover:border-brand/50 transition w-full md:w-64">
+                    <i class="fas fa-search text-slate-500 mr-3"></i>
+                    <input type="text" id="search-input" onkeyup="renderList()" placeholder="Search ID, Name, Phone..." class="bg-transparent border-none outline-none text-sm text-white placeholder-slate-500 w-full py-3">
+                </div>
+                
+                <button onclick="location.reload()" class="bg-white/10 hover:bg-white/20 text-white px-4 rounded-xl text-xs font-bold transition border border-white/5">
+                    <i class="fas fa-sync-alt"></i>
+                </button>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-8">
+            
+            <div class="glass-panel p-6 rounded-2xl border border-green-500/50 relative overflow-hidden" style="background: rgba(6, 78, 59, 0.5);">
+                <div class="absolute -right-10 -top-10 bg-green-500/20 w-40 h-40 rounded-full blur-3xl"></div>
+                <div class="flex flex-col gap-4 relative z-10">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-green-500/20 text-green-400 p-2 rounded-lg"><i class="fas fa-bullhorn text-xl"></i></div>
+                        <div><h2 class="text-lg font-bold text-white">Marketing Offer</h2><p class="text-[10px] text-green-200/70">Set Global Discount</p></div>
+                    </div>
+                    <div class="bg-black/20 rounded-xl p-4 flex flex-col gap-3 border border-green-500/20">
+                        <div class="flex gap-3">
+                            <input type="text" id="globalOfferTitle" placeholder="Offer Name (e.g. DIWALI)" class="flex-1 bg-transparent border-b border-green-500/50 text-white text-sm py-1 outline-none placeholder-green-500/50">
+                            <input type="number" id="globalOfferPercent" placeholder="%" class="w-16 bg-transparent border-b border-green-500/50 text-white text-sm py-1 outline-none placeholder-green-500/50">
+                        </div>
+                        <div class="flex justify-between items-center">
+                            <div class="flex items-center gap-2">
+                                <label class="text-[10px] uppercase font-bold text-green-300/70">Active:</label>
+                                <input type="checkbox" id="globalOfferActive" class="w-4 h-4 accent-green-500">
+                            </div>
+                            <button onclick="saveGlobalOffer()" class="bg-green-500 hover:bg-green-400 text-white px-4 py-1.5 rounded text-xs font-bold uppercase transition shadow-lg shadow-green-500/20">Update Offer</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="glass-panel p-6 rounded-2xl border border-blue-500/50 relative overflow-hidden" style="background: rgba(30, 58, 138, 0.4);">
+                <div class="absolute -right-10 -top-10 bg-blue-500/20 w-40 h-40 rounded-full blur-3xl"></div>
+                <div class="flex flex-col gap-4 relative z-10">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-blue-500/20 text-blue-400 p-2 rounded-lg"><i class="fas fa-tachometer-alt text-xl"></i></div>
+                        <div><h2 class="text-lg font-bold text-white">Rate Manager</h2><p class="text-[10px] text-blue-200/70">Set Per KM Pricing</p></div>
+                    </div>
+                    <div class="bg-black/20 rounded-xl p-4 flex flex-col gap-3 border border-blue-500/20">
+                        <div class="flex gap-4">
+                            <div class="flex-1">
+                                <label class="text-[10px] uppercase font-bold text-blue-300/70 mb-1 block">Regular (₹/km)</label>
+                                <input type="number" id="rateRegular" placeholder="13" class="w-full bg-transparent border-b border-blue-500/50 text-white text-lg font-bold py-1 outline-none text-center">
+                            </div>
+                            <div class="flex-1">
+                                <label class="text-[10px] uppercase font-bold text-blue-300/70 mb-1 block">Premium AC (₹/km)</label>
+                                <input type="number" id="ratePremium" placeholder="15" class="w-full bg-transparent border-b border-blue-500/50 text-white text-lg font-bold py-1 outline-none text-center">
+                            </div>
+                        </div>
+                        <div class="flex justify-end pt-2">
+                            <button onclick="saveRates()" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-1.5 rounded text-xs font-bold uppercase transition shadow-lg shadow-blue-500/20">Update Rates</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5 mb-12">
+            <div class="glass-panel p-6 rounded-2xl relative overflow-hidden group hover:border-brand/50 transition duration-500">
+                <div class="absolute -right-6 -top-6 bg-brand/20 w-24 h-24 rounded-full blur-2xl group-hover:bg-brand/30 transition"></div>
+                <div class="relative z-10">
+                    <p class="text-slate-400 text-[10px] font-bold uppercase tracking-widest mb-1">Total Revenue</p>
+                    <h2 class="text-4xl font-black text-white">₹<span id="total-revenue">0</span></h2>
+                    <div class="mt-3 flex items-center text-xs text-green-400 font-medium"><i class="fas fa-arrow-up mr-1"></i> Active Rides</div>
+                </div>
+            </div>
+
+            <div class="glass-panel p-6 rounded-2xl group hover:border-blue-500/50 transition">
+                <p class="text-slate-400 text-[10px] font-bold uppercase tracking-widest mb-1">All Bookings</p>
+                <h2 class="text-3xl font-bold text-white" id="count-total">0</h2>
+                <div class="w-full bg-white/5 h-1 mt-4 rounded-full overflow-hidden"><div class="bg-blue-500 h-full w-3/4"></div></div>
+            </div>
+
+            <div class="glass-panel p-6 rounded-2xl group hover:border-green-500/50 transition">
+                <p class="text-slate-400 text-[10px] font-bold uppercase tracking-widest mb-1">Successful</p>
+                <h2 class="text-3xl font-bold text-green-400" id="count-success">0</h2>
+                <p class="text-xs text-slate-500 mt-2">Completed Trips</p>
+            </div>
+
+            <div class="glass-panel p-6 rounded-2xl group hover:border-red-500/50 transition">
+                <p class="text-slate-400 text-[10px] font-bold uppercase tracking-widest mb-1">Cancelled</p>
+                <h2 class="text-3xl font-bold text-red-500" id="count-cancel">0</h2>
+                <p class="text-xs text-slate-500 mt-2">Lost Bookings</p>
+            </div>
+        </div>
+
+        <div class="flex flex-col md:flex-row justify-between items-center mb-6 gap-4">
+            <div class="bg-white/5 p-1 rounded-xl flex gap-1">
+                <button onclick="switchTab('active')" id="tab-active" class="tab-btn active px-6 py-2 rounded-lg text-xs font-bold transition uppercase">Live Dashboard</button>
+                <button onclick="switchTab('history')" id="tab-history" class="tab-btn text-slate-400 hover:text-white px-6 py-2 rounded-lg text-xs font-bold transition uppercase">Ride Archive</button>
+            </div>
+            <div class="text-xs text-slate-500 font-mono"><i class="fas fa-database text-brand mr-1"></i> Data: ncx-esports</div>
+        </div>
+
+        <div id="booking-list" class="space-y-4">
+            <div class="glass-panel p-12 rounded-2xl text-center">
+                <i class="fas fa-circle-notch fa-spin text-3xl text-brand mb-4"></i>
+                <p class="text-slate-400 text-sm">Connecting to RK Database...</p>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        const FIREBASE_CONFIG = {
+            apiKey: "AIzaSyBc1vhiH1J6jKDpzwGF5wFaImRbmq3zwjE",
+            authDomain: "ncx-esports.firebaseapp.com",
+            databaseURL: "https://ncx-esports-default-rtdb.firebaseio.com",
+            projectId: "ncx-esports",
+            storageBucket: "ncx-esports.firebasestorage.app",
+            messagingSenderId: "92021323762",
+            appId: "1:92021323762:web:52133bfdc4fb63621b5d6b",
+            measurementId: "G-RDJRFXVK9V"
+        };
+
+        if(!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+        const db = firebase.firestore();
+
+        let currentView = 'active'; 
+        let allDocs = [];
+
+        // --- 1. LOAD SETTINGS (OFFER & RATES) ---
+        
+        // Load Offer
+        db.collection('rk_settings').doc('general_offer').get().then((doc) => {
+            if (doc.exists) {
+                const data = doc.data();
+                document.getElementById('globalOfferTitle').value = data.title || '';
+                document.getElementById('globalOfferPercent').value = data.percent || 0;
+                document.getElementById('globalOfferActive').checked = data.active || false;
+            }
+        });
+
+        // Load Rates (NEW)
+        db.collection('rk_settings').doc('pricing_rates').get().then((doc) => {
+            if (doc.exists) {
+                const data = doc.data();
+                document.getElementById('rateRegular').value = data.regular || 13;
+                document.getElementById('ratePremium').value = data.premium || 15;
+            } else {
+                // Set defaults if not exists
+                document.getElementById('rateRegular').value = 13;
+                document.getElementById('ratePremium').value = 15;
+            }
+        });
+
+        // --- 2. SAVE FUNCTIONS ---
+
+        window.saveGlobalOffer = function() {
+            const title = document.getElementById('globalOfferTitle').value;
+            const percent = Number(document.getElementById('globalOfferPercent').value);
+            const active = document.getElementById('globalOfferActive').checked;
+
+            if (active && (!title || percent <= 0)) { alert("Enter Offer Details!"); return; }
+
+            db.collection('rk_settings').doc('general_offer').set({
+                title: title, percent: percent, active: active, updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            }).then(() => alert("Offer Updated!")).catch(e => alert(e.message));
+        }
+
+        window.saveRates = function() {
+            const reg = Number(document.getElementById('rateRegular').value);
+            const prem = Number(document.getElementById('ratePremium').value);
+
+            if (reg <= 0 || prem <= 0) { alert("Enter valid rates!"); return; }
+
+            db.collection('rk_settings').doc('pricing_rates').set({
+                regular: reg, premium: prem, updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+            }).then(() => alert(`Rates Updated!\nRegular: ₹${reg}/km\nPremium: ₹${prem}/km`)).catch(e => alert(e.message));
+        }
+
+        // ---------------- REAL-TIME BOOKINGS ----------------
+
+        db.collection('rk_bookings').orderBy('timestamp', 'desc').onSnapshot((snapshot) => {
+            allDocs = [];
+            let total = 0, success = 0, cancel = 0, revenue = 0;
+
+            snapshot.forEach(doc => {
+                const b = doc.data();
+                b.id = doc.id;
+                allDocs.push(b);
+
+                if (b.status !== 'Archived') {
+                    total++;
+                    if (b.status === 'Completed') success++;
+                    if (b.status === 'Cancelled') cancel++;
+                    if (b.status !== 'Cancelled') revenue += (Number(b.price) || 0);
+                }
+            });
+
+            updateStats(total, success, cancel, revenue);
+            renderList();
+        });
+
+        // ---------------- RENDER LIST ----------------
+
+        function renderList() {
+            const list = document.getElementById('booking-list');
+            const searchVal = document.getElementById('search-input').value.toLowerCase();
+            list.innerHTML = '';
+
+            const filteredDocs = allDocs.filter(b => {
+                const status = b.status || 'Pending';
+                let tabMatch = (currentView === 'active') ? status !== 'Archived' : status === 'Archived';
+                let searchMatch = !searchVal || 
+                    (b.bookingId && b.bookingId.toLowerCase().includes(searchVal)) ||
+                    (b.name && b.name.toLowerCase().includes(searchVal)) ||
+                    (b.phone && b.phone.includes(searchVal)) ||
+                    (b.email && b.email.toLowerCase().includes(searchVal));
+
+                return tabMatch && searchMatch;
+            });
+
+            if (filteredDocs.length === 0) {
+                list.innerHTML = `
+                    <div class="glass-panel p-16 text-center rounded-2xl border border-dashed border-slate-700/50">
+                        <i class="far fa-folder-open text-4xl text-slate-700 mb-4"></i>
+                        <p class="text-slate-500 text-sm">No records found matching your criteria.</p>
+                    </div>`;
+                return;
+            }
+
+            let html = '';
+            filteredDocs.forEach(b => {
+                const status = b.status || "Pending";
+                let badgeClass = 'bg-pending', badgeIcon = 'fa-clock', badgeText = 'Pending';
+                let borderClass = 'border-l-4 border-yellow-500';
+
+                // Data Extraction
+                const journeyDate = b.journeyDate || "Not Specified";
+                const journeyDays = b.journeyDays || "1";
+                const tripType = b.tripType || "One Way"; 
+                const returnDate = b.returnDate || "-";
+                
+                // Discount Data
+                const originalPrice = b.originalPrice || null; 
+                const discountPercent = b.discountPercent || 0;
+                const discountReason = b.discountReason || (b.isDiscountApplied ? b.discountTitle : "");
+
+                // Logic for Trip Type UI
+                let tripBadgeClass = tripType === 'Round Trip' ? 'bg-roundtrip' : 'bg-oneway';
+                let arrowIcon = tripType === 'Round Trip' ? 'fa-exchange-alt' : 'fa-arrow-right';
+                
+                if(status === 'Completed') { badgeClass = 'bg-success'; badgeIcon = 'fa-check-circle'; badgeText = 'Success'; borderClass = 'border-l-4 border-green-500'; }
+                else if(status === 'Cancelled') { badgeClass = 'bg-danger'; badgeIcon = 'fa-ban'; badgeText = 'Cancelled'; borderClass = 'border-l-4 border-red-500'; }
+                else if(status === 'Archived') { badgeClass = 'bg-archived'; badgeIcon = 'fa-archive'; badgeText = 'Archived'; borderClass = 'border-l-4 border-slate-500'; }
+
+                // --- WHATSAPP MESSAGE GENERATOR ---
+                let ticketText = `*🚖 RK TRAVELS - TICKET CONFIRMED* %0A--------------------------------%0A*🆔 Ticket ID:* ${b.bookingId}%0A*🔄 Trip Type:* ${tripType}%0A`;
+                
+                ticketText += `*📅 Start Date:* ${journeyDate}%0A`;
+                
+                if(tripType === 'Round Trip') {
+                    ticketText += `*🔙 Return Date:* ${returnDate}%0A`;
+                } else {
+                    ticketText += `*⏱ Duration:* ${journeyDays} Days%0A`;
+                }
+
+                ticketText += `--------------------------------%0A*👤 Passenger:* ${b.name}%0A*📍 From:* ${b.from}%0A*📍 To:* ${b.to}%0A--------------------------------%0A*🚗 Vehicle:* ${b.vehicle}%0A*💰 Amount:* ₹${b.price}`;
+                
+                if(discountPercent > 0) {
+                    ticketText += ` (${discountPercent}% OFF`;
+                    if(discountReason) ticketText += ` - ${discountReason}`;
+                    ticketText += ` Applied)`; 
+                }
+                
+                ticketText += `%0A*💳 Payment:* ${b.payment}%0A--------------------------------%0A*📞 Helpline:* +91 9607860912%0A%0AThank you for choosing RK Travels!`;
+
+                // --- UI CARD HTML ---
+                html += `
+                    <div class="glass-panel p-6 rounded-xl flex flex-col lg:flex-row gap-6 transition duration-300 fade-in glass-card-hover ${borderClass}">
+                        
+                        <div class="flex-1">
+                            <div class="flex items-center gap-3 mb-3">
+                                <span class="badge ${badgeClass}"><i class="fas ${badgeIcon} mr-1"></i> ${badgeText}</span>
+                                <span class="badge ${tripBadgeClass}">${tripType}</span>
+                                <span class="text-slate-500 text-[10px] font-mono ml-auto lg:ml-0"><i class="fas fa-file-invoice mr-1"></i> ID: ${b.bookingId || 'N/A'}</span>
+                            </div>
+                            
+                            <div class="flex items-center gap-4 mb-2">
+                                <div class="text-xl font-bold text-white truncate w-1/3 text-right">${b.from}</div>
+                                <div class="text-slate-600 text-xs"><i class="fas ${arrowIcon}"></i></div>
+                                <div class="text-xl font-bold text-white truncate w-1/3">${b.to}</div>
+                            </div>
+                            
+                            <div class="flex gap-4 text-xs text-slate-400 mt-2 justify-center lg:justify-start mb-4">
+                                <span><i class="fas fa-car mr-1 text-brand"></i> ${b.vehicle}</span>
+                                <span><i class="fas fa-road mr-1 text-brand"></i> ${b.distance} km</span>
+                                <span><i class="fas fa-users mr-1 text-brand"></i> ${b.pax} Pax</span>
+                            </div>
+
+                            <div class="bg-white/5 border border-white/5 rounded-lg p-3 flex justify-between items-center">
+                                <div class="flex flex-col">
+                                    <span class="text-[10px] text-slate-500 uppercase font-bold tracking-wider">Start Date</span>
+                                    <span class="text-sm font-bold text-white"><i class="far fa-calendar-alt text-brand mr-1"></i> ${journeyDate}</span>
+                                </div>
+                                <div class="w-px h-8 bg-white/10"></div>
+                                <div class="flex flex-col text-right">
+                                    <span class="text-[10px] text-slate-500 uppercase font-bold tracking-wider">${tripType === 'Round Trip' ? 'Return Date' : 'Duration'}</span>
+                                    <span class="text-sm font-bold text-white">
+                                        ${tripType === 'Round Trip' ? `<i class="fas fa-undo text-blue-400 mr-1"></i> ${returnDate}` : `${journeyDays} Days`}
+                                    </span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="lg:w-1/3 bg-white/5 p-4 rounded-xl border border-white/5">
+                            <div class="flex items-center gap-3 mb-3">
+                                <div class="w-8 h-8 rounded-full bg-slate-700 flex items-center justify-center text-slate-300 text-xs"><i class="fas fa-user"></i></div>
+                                <div class="overflow-hidden">
+                                    <h4 class="font-bold text-sm text-slate-200 truncate">${b.name}</h4>
+                                    <p class="text-[10px] text-slate-500 truncate">${b.email}</p>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2">
+                                <a href="tel:${b.phone}" class="btn-call text-white py-2 rounded-lg text-center shadow-lg hover:opacity-90 transition flex flex-col items-center justify-center">
+                                    <i class="fas fa-phone text-xs"></i>
+                                    <span class="text-[8px] font-bold uppercase mt-1">Call</span>
+                                </a>
+                                <a href="https://wa.me/91${b.phone}?text=${ticketText}" target="_blank" class="btn-wa text-white py-2 rounded-lg text-center shadow-lg hover:opacity-90 transition flex flex-col items-center justify-center">
+                                    <i class="fab fa-whatsapp text-xs"></i>
+                                    <span class="text-[8px] font-bold uppercase mt-1">Ticket</span>
+                                </a>
+                                <a href="mailto:${b.email}?subject=Ticket ${b.bookingId}&body=Hello ${b.name}, Your ticket is confirmed." class="btn-mail py-2 rounded-lg text-center shadow-lg hover:opacity-90 transition flex flex-col items-center justify-center">
+                                    <i class="fas fa-envelope text-xs"></i>
+                                    <span class="text-[8px] font-bold uppercase mt-1">Email</span>
+                                </a>
+                            </div>
+                        </div>
+
+                        <div class="lg:w-1/4 flex flex-col justify-between text-right border-t lg:border-t-0 lg:border-l border-white/5 pt-4 lg:pt-0 lg:pl-6">
+                            <div>
+                                <p class="text-slate-500 text-[10px] uppercase font-bold tracking-wider">Total Fare</p>
+                                
+                                ${originalPrice || b.isDiscountApplied ? `
+                                    <div class="flex flex-col items-end mb-1">
+                                        ${originalPrice ? `<span class="text-xs text-slate-500 line-through">₹${originalPrice}</span>` : ''}
+                                        <div class="flex gap-1 mt-1">
+                                            <span class="text-[10px] font-bold bg-green-500/20 text-green-400 px-1 rounded">${discountPercent}% OFF</span>
+                                            ${discountReason ? `<span class="text-[10px] font-bold bg-blue-500/20 text-blue-400 px-1 rounded uppercase">${discountReason}</span>` : ''}
+                                        </div>
+                                    </div>
+                                ` : ''}
+
+                                <div class="flex items-center justify-end gap-2">
+                                    <h3 class="text-3xl font-black text-white tracking-tight">₹${b.price}</h3>
+                                    ${currentView === 'active' ? `
+                                    <button onclick="window.applyDiscount('${b.id}', ${originalPrice || b.price})" class="h-6 w-6 rounded bg-brand/20 hover:bg-brand text-brand hover:text-white flex items-center justify-center transition border border-brand/50" title="Add Discount">
+                                        <i class="fas fa-percent text-[10px]"></i>
+                                    </button>` : ''}
+                                </div>
+                                <p class="text-[10px] text-slate-400 mt-1 font-mono bg-white/5 inline-block px-2 py-1 rounded">${b.payment}</p>
+                            </div>
+
+                            <div class="flex justify-end gap-2 mt-4">
+                                ${currentView === 'active' ? `
+                                    <button onclick="window.updateStatus('${b.id}', 'Completed')" class="h-8 w-8 rounded-full bg-green-500/10 hover:bg-green-500 text-green-500 hover:text-white border border-green-500/20 transition flex items-center justify-center" title="Complete"><i class="fas fa-check"></i></button>
+                                    <button onclick="window.updateStatus('${b.id}', 'Cancelled')" class="h-8 w-8 rounded-full bg-red-500/10 hover:bg-red-500 text-red-500 hover:text-white border border-red-500/20 transition flex items-center justify-center" title="Cancel"><i class="fas fa-times"></i></button>
+                                    <button onclick="window.moveToArchive('${b.id}')" class="h-8 w-8 rounded-full bg-slate-700/50 hover:bg-slate-600 text-slate-400 hover:text-white border border-slate-600 transition flex items-center justify-center" title="Archive"><i class="fas fa-archive text-xs"></i></button>
+                                ` : `
+                                    <button onclick="window.updateStatus('${b.id}', 'Pending')" class="px-3 py-1 rounded bg-blue-600 text-white text-xs hover:bg-blue-500 font-bold">RESTORE</button>
+                                    <button onclick="window.deletePermanently('${b.id}')" class="h-8 w-8 rounded-full bg-red-900/20 hover:bg-red-600 text-red-400 hover:text-white border border-red-900/50 transition flex items-center justify-center ml-2" title="Delete Forever"><i class="fas fa-trash text-xs"></i></button>
+                                `}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            });
+            list.innerHTML = html;
+        }
+
+        window.updateStats = function(t, s, c, r) {
+            document.getElementById('count-total').innerText = t;
+            document.getElementById('count-success').innerText = s;
+            document.getElementById('count-cancel').innerText = c;
+            document.getElementById('total-revenue').innerText = r.toLocaleString('en-IN');
+        }
+
+        window.switchTab = function(tab) {
+            currentView = tab;
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active', 'text-white', 'bg-brand');
+                btn.classList.add('text-slate-400');
+            });
+            document.getElementById(`tab-${tab}`).classList.add('active', 'text-white');
+            document.getElementById(`tab-${tab}`).classList.remove('text-slate-400');
+            renderList();
+        }
+
+        window.applyDiscount = function(id, basePrice) {
+            let percent = prompt("Enter Discount Percentage (e.g., 10):");
+            if(percent === null) return; 
+            
+            percent = parseFloat(percent);
+            if(isNaN(percent) || percent < 0 || percent > 100) { alert("Invalid Percentage"); return; }
+
+            let reason = prompt("Enter Discount Reason (e.g., Diwali Offer):");
+            if(reason === null) reason = "Special Discount";
+
+            let discountAmount = Math.round((basePrice * percent) / 100);
+            let finalPrice = basePrice - discountAmount;
+
+            if(confirm(`Base: ₹${basePrice}\nNew: ₹${finalPrice}\nApply?`)) {
+                 db.collection('rk_bookings').doc(id).update({
+                     price: finalPrice, originalPrice: basePrice, discountPercent: percent, discountReason: reason
+                 }).catch(e => alert(e.message));
+            }
+        }
+
+        window.updateStatus = function(id, status) {
+            if(confirm(`Mark as ${status}?`)) {
+                db.collection('rk_bookings').doc(id).update({ status: status }).catch(e => alert(e.message));
+            }
+        }
+
+        window.moveToArchive = function(id) {
+            if(confirm("Archive this booking?")) {
+                db.collection('rk_bookings').doc(id).update({ status: 'Archived' }).catch(e => alert(e.message));
+            }
+        }
+
+        window.deletePermanently = function(id) {
+            if(confirm("Delete Permanently?")) {
+                db.collection('rk_bookings').doc(id).delete().catch(e => alert(e.message));
+            }
+        }
+
+    </script>
+</body>
+</html>
